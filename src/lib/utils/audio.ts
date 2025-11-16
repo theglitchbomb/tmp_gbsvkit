@@ -1,12 +1,14 @@
 /**
  * AudioManager using Web Audio API for optimal performance and control
- * 
+ *
  * Features:
  * - Web Audio API for sound effects (better performance, multiple simultaneous plays)
  * - HTML5 Audio for background music (better for streaming long audio)
+ * - HTML5 Audio for looping sound effects (like alarm loop)
  * - Audio buffer caching for instant playback
  * - Proper volume control and mixing
  * - User interaction handling for autoplay policies
+ * - Centralized preloading for all audio assets
  */
 
 interface SoundEffectConfig {
@@ -14,18 +16,24 @@ interface SoundEffectConfig {
 	volume: number;
 }
 
+interface LoopingSound {
+	audio: HTMLAudioElement;
+	volume: number;
+}
+
 class AudioManager {
 	private audioContext: AudioContext | null = null;
 	private backgroundMusic: HTMLAudioElement | null = null;
 	private soundEffects: Map<string, SoundEffectConfig> = new Map();
+	private loopingSounds: Map<string, LoopingSound> = new Map();
 	private hasUserInteracted = false;
 	private pendingPlay = false;
-	
+
 	// Master volume controls
 	private masterVolume = 1.0;
 	private musicVolume = 0.6;
 	private sfxVolume = 0.8;
-	
+
 	// Gain nodes for mixing
 	private masterGainNode: GainNode | null = null;
 
@@ -34,15 +42,15 @@ class AudioManager {
 	 */
 	private initializeAudioContext(): void {
 		if (this.audioContext) return;
-		
+
 		// Create AudioContext (works across browsers)
 		this.audioContext = new (window.AudioContext || (window as any).webkitAudioContext)();
-		
+
 		// Create master gain node for overall volume control
 		this.masterGainNode = this.audioContext.createGain();
 		this.masterGainNode.gain.value = this.masterVolume;
 		this.masterGainNode.connect(this.audioContext.destination);
-		
+
 		console.log('Web Audio API initialized');
 	}
 
@@ -91,15 +99,15 @@ class AudioManager {
 	 */
 	enableAudioOnUserInteraction(): void {
 		if (this.hasUserInteracted) return;
-		
+
 		this.hasUserInteracted = true;
 		this.initializeAudioContext();
-		
+
 		// Resume AudioContext if suspended (required by some browsers)
 		if (this.audioContext?.state === 'suspended') {
 			this.audioContext.resume();
 		}
-		
+
 		// Play pending background music
 		if (this.pendingPlay && this.backgroundMusic) {
 			this.playBackgroundMusic();
@@ -130,7 +138,7 @@ class AudioManager {
 	 */
 	resumeBackgroundMusic(): void {
 		if (this.backgroundMusic && this.hasUserInteracted) {
-			this.backgroundMusic.play().catch(error => {
+			this.backgroundMusic.play().catch((error) => {
 				console.warn('Failed to resume background music:', error);
 			});
 		}
@@ -151,6 +159,11 @@ class AudioManager {
 	 */
 	setSFXVolume(volume: number): void {
 		this.sfxVolume = Math.max(0, Math.min(1, volume));
+
+		// Update all active looping sounds
+		this.loopingSounds.forEach((sound) => {
+			sound.audio.volume = sound.volume * this.sfxVolume * this.masterVolume;
+		});
 	}
 
 	/**
@@ -158,50 +171,121 @@ class AudioManager {
 	 */
 	setMasterVolume(volume: number): void {
 		this.masterVolume = Math.max(0, Math.min(1, volume));
-		
+
 		// Update background music volume
 		if (this.backgroundMusic) {
 			this.backgroundMusic.volume = this.musicVolume * this.masterVolume;
 		}
-		
+
 		// Update master gain node
 		if (this.masterGainNode) {
 			this.masterGainNode.gain.value = this.masterVolume;
 		}
+
+		// Update all active looping sounds
+		this.loopingSounds.forEach((sound) => {
+			sound.audio.volume = sound.volume * this.sfxVolume * this.masterVolume;
+		});
 	}
 
 	/**
 	 * Preload a sound effect using Web Audio API
 	 */
-	preloadSoundEffect(name: string, src: string, defaultVolume: number = 0.5): void {
-		fetch(src)
-			.then(response => response.arrayBuffer())
-			.then(arrayBuffer => {
-				// Store temporarily - will decode when AudioContext is ready
-				this.soundEffects.set(name, {
-					buffer: null,
-					volume: defaultVolume,
-				});
-				
-				// Decode immediately if AudioContext exists
-				if (this.audioContext) {
-					return this.audioContext.decodeAudioData(arrayBuffer)
-						.then(audioBuffer => {
-							const config = this.soundEffects.get(name);
-							if (config) {
-								config.buffer = audioBuffer;
-							}
-							console.log(`Preloaded sound effect: ${name}`);
-						});
-				} else {
-					// Store raw data to decode later when context is initialized
-					(this.soundEffects.get(name) as any).arrayBuffer = arrayBuffer;
-					console.log(`Queued sound effect for decoding: ${name}`);
-				}
-			})
-			.catch(error => {
-				console.warn(`Failed to preload sound effect ${name}:`, error);
+	async preloadSoundEffect(name: string, src: string, defaultVolume: number = 0.5): Promise<void> {
+		try {
+			const response = await fetch(src);
+			const arrayBuffer = await response.arrayBuffer();
+
+			// Store temporarily - will decode when AudioContext is ready
+			this.soundEffects.set(name, {
+				buffer: null,
+				volume: defaultVolume
 			});
+
+			// Decode immediately if AudioContext exists
+			if (this.audioContext) {
+				const audioBuffer = await this.audioContext.decodeAudioData(arrayBuffer);
+				const config = this.soundEffects.get(name);
+				if (config) {
+					config.buffer = audioBuffer;
+				}
+				console.log(`Preloaded sound effect: ${name}`);
+			} else {
+				// Store raw data to decode later when context is initialized
+				(this.soundEffects.get(name) as any).arrayBuffer = arrayBuffer;
+				console.log(`Queued sound effect for decoding: ${name}`);
+			}
+		} catch (error) {
+			console.warn(`Failed to preload sound effect ${name}:`, error);
+		}
+	}
+
+	/**
+	 * Preload a looping sound using HTML5 Audio
+	 */
+	async preloadLoopingSound(name: string, src: string, defaultVolume: number = 0.5): Promise<void> {
+		try {
+			const audio = new Audio(src);
+			audio.loop = true;
+			audio.volume = defaultVolume * this.sfxVolume * this.masterVolume;
+			audio.preload = 'auto';
+
+			await audio.load();
+
+			this.loopingSounds.set(name, {
+				audio,
+				volume: defaultVolume
+			});
+
+			console.log(`Preloaded looping sound: ${name}`);
+		} catch (error) {
+			console.warn(`Failed to preload looping sound ${name}:`, error);
+		}
+	}
+
+	/**
+	 * Play a looping sound
+	 */
+	async playLoopingSound(name: string): Promise<void> {
+		const loopingSound = this.loopingSounds.get(name);
+		if (!loopingSound) {
+			console.warn(`Looping sound not found: ${name}`);
+			return;
+		}
+
+		if (!this.hasUserInteracted) {
+			console.warn('Cannot play looping sound - user interaction required');
+			return;
+		}
+
+		try {
+			await loopingSound.audio.play();
+		} catch (error) {
+			console.warn(`Failed to play looping sound ${name}:`, error);
+		}
+	}
+
+	/**
+	 * Stop a looping sound
+	 */
+	stopLoopingSound(name: string): void {
+		const loopingSound = this.loopingSounds.get(name);
+		if (!loopingSound) {
+			console.warn(`Looping sound not found: ${name}`);
+			return;
+		}
+
+		loopingSound.audio.pause();
+		loopingSound.audio.currentTime = 0;
+	}
+
+	/**
+	 * Check if a looping sound is currently playing
+	 */
+	isLoopingSoundPlaying(name: string): boolean {
+		const loopingSound = this.loopingSounds.get(name);
+		if (!loopingSound) return false;
+		return !loopingSound.audio.paused;
 	}
 
 	/**
@@ -266,7 +350,11 @@ class AudioManager {
 	/**
 	 * Play a sound effect with pitch variation for variety
 	 */
-	async playSoundEffectWithPitch(name: string, pitchVariation: number = 0.1, volumeOverride?: number): Promise<void> {
+	async playSoundEffectWithPitch(
+		name: string,
+		pitchVariation: number = 0.1,
+		volumeOverride?: number
+	): Promise<void> {
 		if (!this.audioContext || !this.masterGainNode) {
 			console.warn('AudioContext not initialized - user interaction required');
 			return;
@@ -307,14 +395,20 @@ class AudioManager {
 	 */
 	cleanup(): void {
 		this.stopBackgroundMusic();
-		
+
+		// Stop all looping sounds
+		this.loopingSounds.forEach((sound, name) => {
+			this.stopLoopingSound(name);
+		});
+
 		if (this.audioContext) {
 			this.audioContext.close();
 			this.audioContext = null;
 		}
-		
+
 		this.masterGainNode = null;
 		this.soundEffects.clear();
+		this.loopingSounds.clear();
 		this.hasUserInteracted = false;
 		this.pendingPlay = false;
 	}
