@@ -7,8 +7,8 @@
  * - HTML5 Audio for looping sound effects (like alarm loop)
  * - Audio buffer caching for instant playback
  * - Proper volume control and mixing
- * - User interaction handling for autoplay policies
- * - Centralized preloading for all audio assets
+ * - AudioContext initializes immediately on app load
+ * - Background music playback requires user interaction (autoplay policy compliance)
  */
 
 interface SoundEffectConfig {
@@ -38,9 +38,9 @@ class AudioManager {
 	private masterGainNode: GainNode | null = null;
 
 	/**
-	 * Initialize the AudioContext (called on first user interaction)
+	 * Initialize the AudioContext (can be called immediately on app load)
 	 */
-	private initializeAudioContext(): void {
+	initializeAudioContext(): void {
 		if (this.audioContext) return;
 
 		// Create AudioContext (works across browsers)
@@ -52,6 +52,35 @@ class AudioManager {
 		this.masterGainNode.connect(this.audioContext.destination);
 
 		console.log('Web Audio API initialized');
+
+		// Decode any queued sound effects that were loaded before AudioContext existed
+		this.decodeQueuedSoundEffects();
+	}
+
+	/**
+	 * Decode any sound effects that were preloaded before AudioContext was initialized
+	 */
+	private async decodeQueuedSoundEffects(): Promise<void> {
+		if (!this.audioContext) return;
+
+		const decodePromises: Promise<void>[] = [];
+
+		this.soundEffects.forEach((config, name) => {
+			if (!config.buffer && (config as any).arrayBuffer) {
+				const promise = this.audioContext!.decodeAudioData((config as any).arrayBuffer)
+					.then((audioBuffer) => {
+						config.buffer = audioBuffer;
+						delete (config as any).arrayBuffer;
+						console.log(`Decoded queued sound effect: ${name}`);
+					})
+					.catch((error) => {
+						console.warn(`Failed to decode queued sound effect ${name}:`, error);
+					});
+				decodePromises.push(promise);
+			}
+		});
+
+		await Promise.all(decodePromises);
 	}
 
 	/**
@@ -76,7 +105,7 @@ class AudioManager {
 	}
 
 	/**
-	 * Play background music
+	 * Play background music (requires user interaction due to browser autoplay policies)
 	 */
 	async playBackgroundMusic(): Promise<void> {
 		if (!this.backgroundMusic) return;
@@ -95,13 +124,17 @@ class AudioManager {
 	}
 
 	/**
-	 * Enable audio on first user interaction (required by browser autoplay policies)
+	 * Enable audio playback on first user interaction (required by browser autoplay policies)
 	 */
 	enableAudioOnUserInteraction(): void {
 		if (this.hasUserInteracted) return;
 
 		this.hasUserInteracted = true;
-		this.initializeAudioContext();
+
+		// Initialize AudioContext if not already done (fallback)
+		if (!this.audioContext) {
+			this.initializeAudioContext();
+		}
 
 		// Resume AudioContext if suspended (required by some browsers)
 		if (this.audioContext?.state === 'suspended') {
@@ -294,7 +327,7 @@ class AudioManager {
 	 */
 	async playSoundEffect(name: string, volumeOverride?: number): Promise<void> {
 		if (!this.audioContext || !this.masterGainNode) {
-			console.warn('AudioContext not initialized - user interaction required');
+			console.warn('AudioContext not initialized');
 			return;
 		}
 
@@ -304,7 +337,7 @@ class AudioManager {
 			return;
 		}
 
-		// Decode buffer if not yet decoded (lazy decoding)
+		// Decode buffer if not yet decoded (lazy decoding - should rarely happen now)
 		if (!config.buffer && (config as any).arrayBuffer) {
 			try {
 				config.buffer = await this.audioContext.decodeAudioData((config as any).arrayBuffer);
@@ -321,6 +354,11 @@ class AudioManager {
 		}
 
 		try {
+			// Resume AudioContext if suspended (some browsers suspend until user interaction)
+			if (this.audioContext.state === 'suspended') {
+				await this.audioContext.resume();
+			}
+
 			// Create a new buffer source for this playback
 			const source = this.audioContext.createBufferSource();
 			source.buffer = config.buffer;
@@ -356,7 +394,7 @@ class AudioManager {
 		volumeOverride?: number
 	): Promise<void> {
 		if (!this.audioContext || !this.masterGainNode) {
-			console.warn('AudioContext not initialized - user interaction required');
+			console.warn('AudioContext not initialized');
 			return;
 		}
 
@@ -367,6 +405,11 @@ class AudioManager {
 		}
 
 		try {
+			// Resume AudioContext if suspended
+			if (this.audioContext.state === 'suspended') {
+				await this.audioContext.resume();
+			}
+
 			const source = this.audioContext.createBufferSource();
 			source.buffer = config.buffer;
 
@@ -424,7 +467,7 @@ class AudioManager {
 	 * Check if audio is ready to play
 	 */
 	isReady(): boolean {
-		return this.hasUserInteracted && this.audioContext !== null;
+		return this.audioContext !== null;
 	}
 }
 

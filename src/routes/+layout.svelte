@@ -32,6 +32,9 @@
 		// Only run in browser environment
 		if (typeof window === 'undefined') return;
 
+		// Initialize AudioContext immediately (no user interaction required)
+		audioManager.initializeAudioContext();
+
 		// Initialize background music (using AAC for better compression)
 		audioManager.initializeBackgroundMusic(thepilotAac);
 
@@ -63,8 +66,10 @@
 		audioManager.preloadSoundEffect('graphup1', graphup1Wav, 0.4);
 		audioManager.preloadSoundEffect('graphup2', graphup2Wav, 0.4);
 
-		// Add global listeners to enable audio on first user interaction
-		// This is required by browser autoplay policies
+		console.log('Audio system initialized - all sounds preloading');
+
+		// Add global listeners to enable audio playback on first user interaction
+		// This is required by browser autoplay policies for background music
 		function handleFirstInteraction() {
 			audioManager.enableAudioOnUserInteraction();
 			audioManager.playBackgroundMusic();
@@ -74,7 +79,7 @@
 			document.removeEventListener('keydown', handleFirstInteraction);
 			document.removeEventListener('touchstart', handleFirstInteraction);
 
-			console.log('Audio enabled - Web Audio API ready');
+			console.log('Background music started on user interaction');
 		}
 
 		document.addEventListener('click', handleFirstInteraction);
