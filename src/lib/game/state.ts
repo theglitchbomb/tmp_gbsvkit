@@ -7,7 +7,9 @@ import { initializeShopDeck } from './shopItems.js';
 const GLITCHBYTES_STORAGE_KEY = 'glitchbomb_glitchbytes';
 
 export function loadGlitchbytes(): number {
-  if (typeof localStorage === 'undefined') return GAME_CONFIG.initialGlitchbytes;
+  if (typeof window === 'undefined' || typeof localStorage === 'undefined') {
+    return GAME_CONFIG.initialGlitchbytes;
+  }
   
   const stored = localStorage.getItem(GLITCHBYTES_STORAGE_KEY);
   if (stored === null) return GAME_CONFIG.initialGlitchbytes;
@@ -17,7 +19,7 @@ export function loadGlitchbytes(): number {
 }
 
 export function saveGlitchbytes(amount: number): void {
-  if (typeof localStorage === 'undefined') return;
+  if (typeof window === 'undefined' || typeof localStorage === 'undefined') return;
   localStorage.setItem(GLITCHBYTES_STORAGE_KEY, amount.toString());
 }
 

@@ -1,1 +1,91 @@
-@import 'tailwindcss';
+@import "tailwindcss";
+
+/* Custom font */
+@font-face {
+  font-family: 'NewFont';
+  src: url('$lib/assets/newfont.ttf') format('truetype');
+  font-weight: normal;
+  font-style: normal;
+}
+
+/* Base theme with scaled up font sizes */
+:root {
+  /* Scale up all Tailwind font sizes */
+  font-size: 12px; /* Smaller base for mobile */
+}
+
+/* Responsive font sizing */
+@media (min-width: 640px) {
+  :root {
+    font-size: 15px; /* Larger base for tablets and up */
+  }
+}
+
+html, body {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  @apply bg-black text-white;
+  font-family: 'NewFont', monospace;
+}
+
+#app {
+  height: 100%;
+  width: 100%;
+}
+
+/* Apply custom font to all elements but preserve Tailwind sizing */
+* {
+  font-family: 'NewFont', monospace !important;
+}
+
+/* Screen shake animation for bomb pulls */
+@keyframes shake {
+  0%, 100% {
+    transform: translate(0, 0);
+  }
+  10%, 30%, 50%, 70%, 90% {
+    transform: translate(-8px, -6px);
+  }
+  20%, 40%, 60%, 80% {
+    transform: translate(8px, 6px);
+  }
+  15%, 35%, 55%, 75% {
+    transform: translate(-6px, 8px);
+  }
+  25%, 45%, 65%, 85% {
+    transform: translate(6px, -8px);
+  }
+}
+
+.shake {
+  animation: shake 0.5s ease-in-out;
+}
+
+/* Red flash overlay for bomb pulls */
+.red-flash-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: rgba(255, 0, 0, 0.4);
+  pointer-events: none;
+  z-index: 1000;
+  animation: redFlash 0.3s ease-out;
+}
+
+@keyframes redFlash {
+  0% {
+    opacity: 0.6;
+  }
+  50% {
+    opacity: 0.4;
+  }
+  100% {
+    opacity: 0;
+  }
+}

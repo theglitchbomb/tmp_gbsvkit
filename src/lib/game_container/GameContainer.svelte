@@ -16,6 +16,24 @@
   import TabViewSelector from "./comps/TabViewSelector.svelte";
   import MatrixDisarrayWarning from "./comps/MatrixDisarrayWarning.svelte";
 
+  // Import sound assets
+  import thepilotAac from "$lib/assets/sounds/thepilot.aac?url";
+  import clickWav from "$lib/assets/sounds/click.wav?url";
+  import click2Wav from "$lib/assets/sounds/click2.wav?url";
+  import click3Wav from "$lib/assets/sounds/click3.wav?url";
+  import buyWav from "$lib/assets/sounds/buy.wav?url";
+  import pointsbarWav from "$lib/assets/sounds/pointsbar.wav?url";
+  import bomb1Wav from "$lib/assets/sounds/bomb1.wav?url";
+  import bomb2Wav from "$lib/assets/sounds/bomb2.wav?url";
+  import alarmloopWav from "$lib/assets/sounds/alarmloop.wav?url";
+  import endgameWav from "$lib/assets/sounds/endgame.wav?url";
+  import levelupWav from "$lib/assets/sounds/levelup.wav?url";
+  import nextlevelWav from "$lib/assets/sounds/nextlevel.wav?url";
+  import multiplierWav from "$lib/assets/sounds/multiplier.wav?url";
+  import specialpullWav from "$lib/assets/sounds/specialpull.wav?url";
+  import graphup1Wav from "$lib/assets/sounds/graphup1.wav?url";
+  import graphup2Wav from "$lib/assets/sounds/graphup2.wav?url";
+
   let gameState = $state(createInitialGameState());
 
   // Active tab state for middle panel
@@ -102,44 +120,47 @@
 
   // Initialize audio system when component mounts
   $effect(() => {
+    // Only run in browser environment
+    if (typeof window === 'undefined') return;
+
     // Initialize background music (using AAC for better compression)
-    audioManager.initializeBackgroundMusic("/sounds/thepilot.aac").then(() => {
+    audioManager.initializeBackgroundMusic(thepilotAac).then(() => {
       audioManager.playBackgroundMusic();
     });
 
     // Preload all sound effects with Web Audio API
     // UI sounds
-    audioManager.preloadSoundEffect("click", "/sounds/click.wav", 0.3);
-    audioManager.preloadSoundEffect("click2", "/sounds/click2.wav", 0.3);
-    audioManager.preloadSoundEffect("click3", "/sounds/click3.wav", 0.3);
+    audioManager.preloadSoundEffect("click", clickWav, 0.3);
+    audioManager.preloadSoundEffect("click2", click2Wav, 0.3);
+    audioManager.preloadSoundEffect("click3", click3Wav, 0.3);
 
     // Game action sounds
-    audioManager.preloadSoundEffect("buy", "/sounds/buy.wav", 0.4);
-    audioManager.preloadSoundEffect("pointsbar", "/sounds/pointsbar.wav", 0.3);
+    audioManager.preloadSoundEffect("buy", buyWav, 0.4);
+    audioManager.preloadSoundEffect("pointsbar", pointsbarWav, 0.3);
 
     // Bomb sounds
-    audioManager.preloadSoundEffect("bomb1", "/sounds/bomb1.wav", 0.5);
-    audioManager.preloadSoundEffect("bomb2", "/sounds/bomb2.wav", 0.5);
-    audioManager.preloadSoundEffect("alarmloop", "/sounds/alarmloop.wav", 0.4);
+    audioManager.preloadSoundEffect("bomb1", bomb1Wav, 0.5);
+    audioManager.preloadSoundEffect("bomb2", bomb2Wav, 0.5);
+    audioManager.preloadSoundEffect("alarmloop", alarmloopWav, 0.4);
 
     // Special event sounds
-    audioManager.preloadSoundEffect("endgame", "/sounds/endgame.wav", 0.6);
-    audioManager.preloadSoundEffect("levelup", "/sounds/levelup.wav", 0.7);
-    audioManager.preloadSoundEffect("nextlevel", "/sounds/nextlevel.wav", 0.5);
+    audioManager.preloadSoundEffect("endgame", endgameWav, 0.6);
+    audioManager.preloadSoundEffect("levelup", levelupWav, 0.7);
+    audioManager.preloadSoundEffect("nextlevel", nextlevelWav, 0.5);
     audioManager.preloadSoundEffect(
       "multiplier",
-      "/sounds/multiplier.wav",
+      multiplierWav,
       0.6
     );
     audioManager.preloadSoundEffect(
       "specialpull",
-      "/sounds/specialpull.wav",
+      specialpullWav,
       0.4
     );
 
     // Graph/stats sounds
-    audioManager.preloadSoundEffect("graphup1", "/sounds/graphup1.wav", 0.4);
-    audioManager.preloadSoundEffect("graphup2", "/sounds/graphup2.wav", 0.4);
+    audioManager.preloadSoundEffect("graphup1", graphup1Wav, 0.4);
+    audioManager.preloadSoundEffect("graphup2", graphup2Wav, 0.4);
 
     // Add global listeners to enable audio on first user interaction
     // This is required by browser autoplay policies

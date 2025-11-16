@@ -1,5 +1,6 @@
 <script lang="ts">
   import { audioManager } from "../../utils/audio.js";
+  import alarmloopWav from "$lib/assets/sounds/alarmloop.wav?url";
 
   interface Props {
     onAccept: () => void;
@@ -25,7 +26,7 @@
   // Start alarm when component mounts, stop when unmounts
   $effect(() => {
     // Create and start alarm audio
-    alarmAudio = new Audio("/sounds/alarmloop.wav");
+    alarmAudio = new Audio(alarmloopWav);
     alarmAudio.loop = true;
     alarmAudio.volume = 0.2;
 
