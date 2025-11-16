@@ -1,8 +1,9 @@
+@import url('https://fonts.googleapis.com/css2?family=Tiny5&display=swap');
 @import 'tailwindcss';
-@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,100..800;1,100..800&display=swap');
 
 @theme {
-	--font-mono: 'JetBrains Mono', monospace;
+	--font-mono: 'Tiny5', monospace;
+	--font-sans: 'Tiny5', monospace;
 }
 
 /* Base theme with scaled up font sizes */
@@ -36,7 +37,7 @@ body {
 
 /* Apply custom font to all elements but preserve Tailwind sizing */
 * {
-	font-family: 'JetBrains Mono', monospace !important;
+	font-family: 'Tiny5';
 }
 
 /* Screen shake animation for bomb pulls */
