@@ -9,6 +9,7 @@
  * - Proper volume control and mixing
  * - AudioContext initializes immediately on app load
  * - Background music playback requires user interaction (autoplay policy compliance)
+ * - Auto-pause background music when tab is hidden
  */
 
 interface SoundEffectConfig {
@@ -28,6 +29,7 @@ class AudioManager {
 	private loopingSounds: Map<string, LoopingSound> = new Map();
 	private hasUserInteracted = false;
 	private pendingPlay = false;
+	private wasPlayingBeforeHidden = false;
 
 	// Master volume controls
 	private masterVolume = 1.0;
@@ -174,6 +176,37 @@ class AudioManager {
 			this.backgroundMusic.play().catch((error) => {
 				console.warn('Failed to resume background music:', error);
 			});
+		}
+	}
+
+	/**
+	 * Check if background music is currently playing
+	 */
+	isBackgroundMusicPlaying(): boolean {
+		if (!this.backgroundMusic) return false;
+		return !this.backgroundMusic.paused;
+	}
+
+	/**
+	 * Handle page visibility change (auto-pause when tab is hidden)
+	 */
+	handleVisibilityChange(isVisible: boolean): void {
+		if (!isVisible) {
+			// Page is hidden - pause background music if playing
+			if (this.isBackgroundMusicPlaying()) {
+				this.wasPlayingBeforeHidden = true;
+				this.pauseBackgroundMusic();
+				console.log('Background music paused (tab hidden)');
+			} else {
+				this.wasPlayingBeforeHidden = false;
+			}
+		} else {
+			// Page is visible - resume if it was playing before
+			if (this.wasPlayingBeforeHidden && this.hasUserInteracted) {
+				this.resumeBackgroundMusic();
+				this.wasPlayingBeforeHidden = false;
+				console.log('Background music resumed (tab visible)');
+			}
 		}
 	}
 
@@ -454,6 +487,7 @@ class AudioManager {
 		this.loopingSounds.clear();
 		this.hasUserInteracted = false;
 		this.pendingPlay = false;
+		this.wasPlayingBeforeHidden = false;
 	}
 
 	/**

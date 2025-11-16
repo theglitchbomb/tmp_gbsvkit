@@ -86,12 +86,21 @@
 		document.addEventListener('keydown', handleFirstInteraction);
 		document.addEventListener('touchstart', handleFirstInteraction);
 
+		// Handle page visibility changes (auto-pause music when tab is hidden)
+		function handleVisibilityChange() {
+			const isVisible = !document.hidden;
+			audioManager.handleVisibilityChange(isVisible);
+		}
+
+		document.addEventListener('visibilitychange', handleVisibilityChange);
+
 		// Cleanup function
 		return () => {
 			audioManager.cleanup();
 			document.removeEventListener('click', handleFirstInteraction);
 			document.removeEventListener('keydown', handleFirstInteraction);
 			document.removeEventListener('touchstart', handleFirstInteraction);
+			document.removeEventListener('visibilitychange', handleVisibilityChange);
 		};
 	});
 </script>
